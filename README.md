@@ -47,6 +47,11 @@ Open http://localhost:3000. The root redirects to `/restaurant/1`.
 `npm run db:setup` applies `db/schema.sql` and seeds one restaurant with three
 reviews. It is safe to run more than once: it only seeds when the data is missing.
 
+`npm run db:check` runs `neon.js`, which queries Postgres directly with no API or
+UI in between. It prints the stored review rows, the live average and count, the
+latest review, and the columns that actually exist — a quick way to see that
+there is no `average_rating` column.
+
 ## API
 
 ### `POST /api/reviews`
@@ -92,6 +97,7 @@ Unknown restaurants return `404`.
 | `lib/db.ts` | Backend | Creates the Neon client. |
 | `db/schema.sql` | Database | The two tables. |
 | `db/setup.mjs` | Database | Applies the schema and seeds the restaurant and reviews. |
+| `neon.js` | Database | Standalone script that queries Postgres directly (`npm run db:check`). |
 | `.env.local` | Config | Holds `DATABASE_URL`; ignored by Git. |
 | `package.json` | Config | Scripts and dependencies. |
 | `vercel` project | Deployment | Builds and serves the app at the live URL. |
