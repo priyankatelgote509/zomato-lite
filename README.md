@@ -1,36 +1,97 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Zomato Lite
 
-## Getting Started
+One restaurant, two screens, two APIs, two database tables — and no stored averages.
 
-First, run the development server:
+- **Live:** https://zomato-lite-orpin-gamma.vercel.app
+- **Repo:** https://github.com/priyankatelgote509/zomato-lite
+
+## What it does
+
+Ludhiana Burrito has one page that shows its average rating, its latest review, and
+every earlier review. A second screen lets anyone write a review.
+
+The product is deliberately small. The ideas inside it are the same ones running
+larger marketplaces: a frontend that only renders, a backend that owns the rules,
+a database that stores facts, and a deployment that puts it on a real URL.
+
+## The four rules
+
+1. **Store facts, compute answers.** Ratings are facts. Averages are answers.
+   There is no `average_rating` column and no `latest_review` column.
+2. **The kitchen cooks, the dining room serves.** Logic lives in the backend.
+   The frontend receives `4.3` and prints `4.3`.
+3. **Validate twice.** Frontend validation is kindness; backend validation is
+   security.
+4. **Shape the API like the screen.** The restaurant response arrives ready to
+   render: name, average, count, latest review, then the rest.
+
+## Stack
+
+- Next.js 15 (App Router) and TypeScript
+- Tailwind CSS
+- Neon Postgres, queried with `@neondatabase/serverless`
+- Raw SQL only — no ORM
+- Deployed on Vercel
+
+## Run it locally
 
 ```bash
+npm install
+# create .env.local with: DATABASE_URL=postgresql://...
+npm run db:setup
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. The root redirects to `/restaurant/1`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`npm run db:setup` applies `db/schema.sql` and seeds one restaurant with three
+reviews. It is safe to run more than once: it only seeds when the data is missing.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## API
 
-## Learn More
+### `POST /api/reviews`
 
-To learn more about Next.js, take a look at the following resources:
+```json
+{ "restaurantId": 1, "rating": 4, "comment": "Good, but slow service" }
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Checks, in order: rating is an integer from 1 to 5; comment is non-empty after
+trimming; the restaurant exists. Returns `400` with a plain-English `error` on the
+first failure, or `201` with `{ "success": true, "reviewId": 104 }`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### `GET /api/restaurants/[id]`
 
-## Deploy on Vercel
+```json
+{
+  "name": "Ludhiana Burrito",
+  "cuisine": "Indian",
+  "area": "Sector 32",
+  "averageRating": 4.3,
+  "totalReviews": 3,
+  "latestReview": { "id": 3, "rating": 4, "comment": "...", "createdAt": "..." },
+  "reviews": [{ "id": 2, "rating": 4, "comment": "...", "createdAt": "..." }]
+}
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`averageRating` is `AVG(rating)` rounded to one decimal in the backend.
+`totalReviews` is `COUNT(*)`. `reviews` excludes the latest review, because the
+page shows that one separately. With no reviews, `averageRating` and
+`latestReview` are `null`, `totalReviews` is `0`, and `reviews` is `[]`.
+Unknown restaurants return `404`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Files
+
+| File | Layer | What it does |
+| --- | --- | --- |
+| `app/restaurant/[id]/restaurant-view.tsx` | Frontend | Renders the restaurant, average, latest review, and older reviews. No maths. |
+| `app/review/[restaurantId]/review-form.tsx` | Frontend | Star picker, comment box, and submit. Shows the backend's error message. |
+| `app/components/stars.tsx` | Frontend | Draws 1–5 stars. |
+| `app/api/reviews/route.ts` | Backend | Validates and saves one review. |
+| `app/api/restaurants/[id]/route.ts` | Backend | Returns the screen-shaped restaurant payload. |
+| `lib/restaurant.ts` | Backend | Computes `AVG`, `COUNT`, latest, and the older list from stored facts. |
+| `lib/db.ts` | Backend | Creates the Neon client. |
+| `db/schema.sql` | Database | The two tables. |
+| `db/setup.mjs` | Database | Applies the schema and seeds the restaurant and reviews. |
+| `.env.local` | Config | Holds `DATABASE_URL`; ignored by Git. |
+| `package.json` | Config | Scripts and dependencies. |
+| `vercel` project | Deployment | Builds and serves the app at the live URL. |
